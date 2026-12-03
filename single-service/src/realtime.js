@@ -1,8 +1,10 @@
 'use strict';
 const { Server } = require('socket.io');
 const { ensure } = require('./util');
+const { createDeletions } = require('./deletions');
 
 function attachRealtime(server, db, auth, communities, keys, messages, config) {
+  const deletions = createDeletions(db, auth, communities);
   const io = new Server(server, {
     transports: ['websocket'],
     maxHttpBufferSize: 1200000,
@@ -95,6 +97,16 @@ function attachRealtime(server, db, auth, communities, keys, messages, config) {
       };
     });
     on('ACK_MESSAGE', (user, body) => messages.acknowledge(user.id, body));
+    on('DELETE_CHAT', async (user, body) => {
+      const { notifications, ...result } = await deletions.remove(
+        user,
+        body,
+        socket.data.channelGrant,
+      );
+      for (const { room, deletion } of notifications)
+        io.to(room).emit('CHAT_DELETED', deletion);
+      return result;
+    });
     on('GROUP_SEND', async (user, body) => {
       const saved = await messages.group(user, body);
       for (const copy of saved.copies)
@@ -150,6 +162,7 @@ function attachRealtime(server, db, auth, communities, keys, messages, config) {
         Math.max(0, claims.exp * 1000 - Date.now()),
       );
       channelTimer.unref();
+      for (const room of desired) await deletions.replay(socket, room);
       return { success: true };
     });
     on('CHANNEL_PUBLISH', async (user, body) => {
@@ -164,6 +177,7 @@ function attachRealtime(server, db, auth, communities, keys, messages, config) {
     });
     // Register handlers before querying pending records: clients can register keys immediately.
     void (async () => {
+      await deletions.replay(socket, 'user:' + userId);
       let after = null;
       while (socket.connected) {
         const pending = await messages.pending(userId, after);

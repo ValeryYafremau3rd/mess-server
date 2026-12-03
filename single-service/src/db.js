@@ -14,6 +14,7 @@ function createDatabase(config, PoolClass = Pool) {
     'key_bundles',
     'attachments',
     'messages',
+    'chat_deletions',
     'migrations',
   ]);
   // Explicit table placeholders keep schema isolation safe with transaction

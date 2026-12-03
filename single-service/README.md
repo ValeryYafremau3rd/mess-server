@@ -98,6 +98,18 @@ Search cursors are now `["postgres", "last-id"]`; restart searches when switchin
 backends. Results sort by descending numeric ID rather than Elasticsearch update
 time. Groups are private and are never included in public search.
 
+Recipient deletion uses `DELETE_CHAT` with `{ chatId, messageId?, ticket? }`.
+Omit `messageId` to clear a conversation; group requests require a fresh group
+grant and channel requests require the owner's current `CHANNEL_SYNC` grant.
+Either private-chat participant or any current group member can delete for
+recipients. Only the channel owner can delete channel posts for everyone.
+The server deletes matching messages and images in PostgreSQL and emits
+`CHAT_DELETED` with `{ chatId, messageId?, cutoff }` to the affected rooms.
+Notifications persist for one hour and replay on account reconnect or channel
+room synchronization. The server cutoff preserves messages sent after a clear.
+Apply migration `002-chat-deletions.sql` with `npm run db:migrate` before starting
+the updated service.
+
 This is a **new data store**, not an automatic migration of old PostgreSQL/MongoDB
 data. Use a fresh client account with the new service. Existing tokens and Signal
 sessions are tied to the previous accounts. The original services can continue
