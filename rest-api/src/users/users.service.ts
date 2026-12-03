@@ -1,25 +1,38 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, MoreThan } from 'typeorm';
 import { User } from './user.entity';
-//import { ClientProxy } from '@nestjs/microservices';
-import { SearchService } from 'src/search/search.service';
+import { normalizeAvatar } from './avatar';
+import { AccountExpiryService } from './account-expiry.service';
+import {
+  uniqueNamesGenerator,
+  adjectives,
+  colors,
+  animals,
+} from 'unique-names-generator';
+import { SearchService } from '../search/search.service';
 
 @Injectable()
 export class UsersService {
   constructor(
     @InjectRepository(User)
     private usersRepository: Repository<User>,
-    //@Inject('STORE_SERVICE') private readonly redisClient: ClientProxy,
     private readonly searchService: SearchService,
+    private readonly accountExpiry: AccountExpiryService,
   ) {}
 
   async create(): Promise<User> {
+    const createdAt = new Date();
     const newUser = this.usersRepository.create({
-      name: 'user' + Math.random() * 100000000000000000,
+      createdAt,
+      expiresAt: new Date(createdAt.getTime() + 24 * 60 * 60 * 1000),
+      name: uniqueNamesGenerator({
+        dictionaries: [adjectives, colors, animals],
+        separator: ' ',
+        style: 'capital',
+      }),
     });
     const user = await this.usersRepository.save(newUser);
-    //this.redisClient.emit('user.set', user);
     await this.searchService.createUser(user);
     return user;
   }
@@ -28,6 +41,7 @@ export class UsersService {
     return await this.usersRepository
       .createQueryBuilder('user')
       .where('user.id != :userId', { userId })
+      .andWhere('user.expiresAt > :now', { now: new Date() })
       .andWhere((qb) => {
         const user_contacts = qb
           .subQuery()
@@ -42,8 +56,23 @@ export class UsersService {
   }
 
   async findOne(id: number): Promise<User> {
-    const user = await this.usersRepository.findOneBy({ id });
+    const user = await this.usersRepository.findOneBy({
+      id,
+      expiresAt: MoreThan(new Date()),
+    });
     if (!user) throw new NotFoundException(`User ${id} not found`);
+    return user;
+  }
+
+  async heartbeat(id: number): Promise<User> {
+    // A short lease covers a lost connection or a client that cannot send an offline event.
+    const expiresAt = new Date(Date.now() + 86400000 + 60000);
+    await this.usersRepository.update(
+      { id, expiresAt: MoreThan(new Date()) },
+      { expiresAt },
+    );
+    const user = await this.findOne(id);
+    await this.searchService.updateUser(user);
     return user;
   }
 
@@ -56,13 +85,15 @@ export class UsersService {
   }
 
   async remove(id: number): Promise<void> {
-    const result = await this.usersRepository.delete(id);
-    //this.redisClient.emit('user.delete', { id });
-    if (result.affected === 0) {
-      throw new NotFoundException(`User #${id} not found`);
-    }
+    await this.findOne(id);
+    await this.accountExpiry.remove(id);
+  }
 
-    await this.searchService.deleteUser(id);
+  async setAvatar(id: number, image?: Buffer): Promise<User> {
+    await this.findOne(id);
+    const avatar = image ? await normalizeAvatar(image) : null;
+    await this.usersRepository.update(id, { avatar });
+    return this.findOne(id);
   }
 
   async addContact(userId: number, contactId: number): Promise<void> {
@@ -89,6 +120,8 @@ export class UsersService {
 
     if (!user) throw new NotFoundException('User not found');
 
-    return user.contacts || [];
+    return (user.contacts || []).filter(
+      (contact) => contact.expiresAt > new Date(),
+    );
   }
 }

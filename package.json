@@ -1,0 +1,28 @@
+{
+  "name": "mess-server",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "rest-api",
+    "graphql-service",
+    "websocket-service",
+    "file-service"
+  ],
+  "scripts": {
+    "start": "dotenv -e .env -- concurrently --kill-others --names rest,graphql,websocket,files \"npm run start --workspace=rest-api\" \"npm run start --workspace=graphql-service\" \"npm run start --workspace=websocket-service\" \"npm run start --workspace=file-service\"",
+    "dev": "dotenv -e .env -- concurrently --kill-others --names rest,graphql,websocket,files \"npm run start:dev --workspace=rest-api\" \"npm run start:dev --workspace=graphql-service\" \"npm run start:dev --workspace=websocket-service\" \"npm run start:dev --workspace=file-service\"",
+    "start:dev": "npm run dev",
+    "build": "npm run build --workspaces",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "dotenv-cli": "^8.0.0"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

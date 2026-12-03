@@ -11,7 +11,7 @@ export class UserSearchResolver {
     @Args('name') name: string,
     @Args('limit', { type: () => Int, defaultValue: 10 }) limit: number,
     @Args('cursor', { type: () => [String], nullable: true }) cursor?: string[],
-  ) {
+  ): ReturnType<UserSearchService['searchUsers']> {
     return this.searchService.searchUsers(name, limit, cursor);
   }
 }

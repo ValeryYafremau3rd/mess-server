@@ -1,0 +1,10 @@
+{
+    email {$TLS_EMAIL}
+}
+
+{$API_DOMAIN} {
+    request_body {
+        max_size 8MB
+    }
+    reverse_proxy api-gateway:3000
+}

@@ -2,6 +2,8 @@ import {
   Entity,
   PrimaryGeneratedColumn,
   Column,
+  CreateDateColumn,
+  Index,
   ManyToMany,
   JoinTable,
 } from 'typeorm';
@@ -13,6 +15,16 @@ export class User {
 
   @Column({ nullable: true })
   name: string;
+
+  @Column({ type: 'text', nullable: true })
+  avatar: string | null;
+
+  @CreateDateColumn({ type: 'timestamptz' })
+  createdAt: Date;
+
+  @Index()
+  @Column({ type: 'timestamptz', default: () => "(now() + INTERVAL '1 day')" })
+  expiresAt: Date;
 
   @ManyToMany(() => User)
   @JoinTable({

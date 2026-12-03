@@ -8,11 +8,11 @@ export const dataSourceOptions: DataSourceOptions = {
   host: process.env.DB_HOST,
   username: process.env.DB_USERNAME,
   password: process.env.DB_PASSWORD,
-  port: 5432,
-  database: 'mess-db',
+  port: Number(process.env.DB_PORT || 5432),
+  database: process.env.DB_NAME || 'mess-db',
   entities: [__dirname + '/../**/*.entity{.ts,.js}'],
   migrations: [__dirname + '/migrations/*{.ts,.js}'],
-  synchronize: true,
+  synchronize: process.env.NODE_ENV !== 'production',
 };
 
 const dataSource = new DataSource(dataSourceOptions);

@@ -8,6 +8,8 @@ async function bootstrap() {
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
   });
-  await app.listen(process.env.PORT ?? 3003);
+  await app.listen(
+    Number(process.env.GRAPHQL_PORT || process.env.PORT || 3003),
+  );
 }
-bootstrap();
+void bootstrap();

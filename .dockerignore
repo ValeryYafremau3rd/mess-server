@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/coverage
+**/.env*
+.git
+deploy/oracle/.env
+deploy/oracle/kong.generated.yml
+**/*.log

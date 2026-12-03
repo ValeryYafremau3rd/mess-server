@@ -8,11 +8,16 @@ import {
   Patch,
   Delete,
   UseGuards,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { MAX_AVATAR_BYTES } from './avatar';
 import { UsersService } from './users.service';
-import { AuthService } from 'src/auth/auth.service';
-import { GetUser } from 'src/common/decorators/get-user.decorator';
-import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
+import { AuthService } from '../auth/auth.service';
+import { GetUser } from '../common/decorators/get-user.decorator';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 
 @Controller('users')
 export class UsersController {
@@ -24,7 +29,7 @@ export class UsersController {
   @Post()
   async create() {
     const user = await this.usersService.create();
-    const token = await this.authService.generateToken(user.id);
+    const token = await this.authService.generateToken(user.id, user.expiresAt);
     return {
       user,
       ...token,
@@ -35,6 +40,16 @@ export class UsersController {
   @Get('profile')
   getProfile(@GetUser('id') userId: number) {
     return this.usersService.findOne(userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('heartbeat')
+  async heartbeat(@GetUser('id') userId: number) {
+    const user = await this.usersService.heartbeat(userId);
+    return {
+      user,
+      ...(await this.authService.generateToken(user.id, user.expiresAt)),
+    };
   }
 
   @UseGuards(JwtAuthGuard)
@@ -79,6 +94,35 @@ export class UsersController {
   @Get('contacts')
   async getMyContacts(@GetUser('id') userId: number) {
     return this.usersService.findContacts(userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('avatar')
+  @UseInterceptors(
+    FileInterceptor('image', {
+      limits: { fileSize: MAX_AVATAR_BYTES, files: 1 },
+    }),
+  )
+  uploadAvatar(
+    @GetUser('id') userId: number,
+    @UploadedFile() image?: { buffer: Buffer },
+  ) {
+    if (!image?.buffer?.length)
+      throw new BadRequestException('Choose an image to upload');
+    return this.usersService.setAvatar(userId, image.buffer);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('avatar')
+  removeAvatar(@GetUser('id') userId: number) {
+    return this.usersService.setAvatar(userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get(':userId/avatar')
+  async getAvatar(@Param('userId', ParseIntPipe) userId: number) {
+    const user = await this.usersService.findOne(userId);
+    return { avatar: user.avatar };
   }
 
   @UseGuards(JwtAuthGuard)

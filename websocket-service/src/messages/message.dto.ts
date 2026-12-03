@@ -1,4 +1,16 @@
-import { IsString, IsNotEmpty, IsOptional, IsEnum } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsEnum,
+  IsInt,
+  IsIn,
+  Min,
+  MaxLength,
+  ValidateNested,
+  IsDefined,
+} from 'class-validator';
 
 export enum MessageType {
   TEXT = 'TEXT',
@@ -6,17 +18,45 @@ export enum MessageType {
   FILE = 'FILE',
 }
 
+export class EncryptedPayloadDto {
+  @IsIn([1, 3])
+  type: number;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1000000)
+  body: string;
+
+  @IsInt()
+  @Min(0)
+  registrationId: number;
+}
+
 export class IncomingMessageDto {
   @IsString()
   @IsNotEmpty()
-  to: string;
+  @MaxLength(100)
+  id: string;
 
   @IsString()
   @IsNotEmpty()
-  from: string;
+  @MaxLength(100)
+  to: string;
 
-  @IsNotEmpty()
-  payload: any;
+  // The authenticated token determines the sender, never this optional field.
+  @IsOptional()
+  @IsString()
+  from?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(24)
+  attachmentId?: string;
+
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => EncryptedPayloadDto)
+  payload: EncryptedPayloadDto;
 
   @IsEnum(MessageType)
   @IsOptional()

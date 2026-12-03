@@ -3,7 +3,9 @@ import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from './user.entity';
-import { AuthModule } from 'src/auth/auth.module';
+import { AuthModule } from '../auth/auth.module';
+import { AccountExpiryService } from './account-expiry.service';
+import { ChannelsModule } from '../channels/channels.module';
 /*import { ClientsModule, Transport } from '@nestjs/microservices';
 import { ConfigService } from '@nestjs/config';*/
 
@@ -24,8 +26,9 @@ import { ConfigService } from '@nestjs/config';*/
     ]),*/
     TypeOrmModule.forFeature([User]),
     AuthModule,
+    ChannelsModule,
   ],
   controllers: [UsersController],
-  providers: [UsersService],
+  providers: [UsersService, AccountExpiryService],
 })
 export class UsersModule {}

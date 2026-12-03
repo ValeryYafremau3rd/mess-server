@@ -1,0 +1,178 @@
+name: mess-production
+
+x-runtime: &runtime
+  restart: unless-stopped
+  logging:
+    driver: local
+    options:
+      max-size: 10m
+      max-file: '3'
+
+x-app: &app
+  <<: *runtime
+  image: mess-server:local
+  build:
+    context: ../..
+    dockerfile: deploy/oracle/Dockerfile
+  init: true
+
+x-environment: &environment
+  NODE_ENV: production
+  JWT_SECRET: ${JWT_SECRET:?Run prepare.mjs first}
+  ISSUER_ID: ${ISSUER_ID:?Run prepare.mjs first}
+  DB_HOST: db
+  DB_PORT: '5432'
+  DB_NAME: mess-db
+  DB_USERNAME: mess
+  DB_PASSWORD: ${DB_PASSWORD:?Run prepare.mjs first}
+  MONGODB_URI: mongodb://mess:${MONGO_PASSWORD:?Run prepare.mjs first}@mongodb:27017/mess-db?authSource=admin
+  REDIS_ENABLED: 'true'
+  REDIS_HOST: redis
+  REDIS_URL: redis://redis:6379
+  ELASTICSEARCH_NODE: http://elasticsearch:9200
+
+services:
+  caddy:
+    <<: *runtime
+    image: caddy:2.10.2-alpine
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?Run prepare.mjs first}
+      TLS_EMAIL: ${TLS_EMAIL:?Run prepare.mjs first}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api-gateway
+
+  api-gateway:
+    <<: *runtime
+    image: kong:3.9.1
+    environment:
+      KONG_DATABASE: 'off'
+      KONG_DECLARATIVE_CONFIG: /etc/kong/kong.yml
+      KONG_PROXY_LISTEN: 0.0.0.0:3000
+      KONG_ADMIN_LISTEN: 'off'
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+    volumes:
+      - ./kong.generated.yml:/etc/kong/kong.yml:ro
+    depends_on:
+      - rest
+      - websocket
+      - graphql
+      - files
+
+  rest:
+    <<: *app
+    command: [node, rest-api/dist/main.js]
+    environment: *environment
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      elasticsearch: { condition: service_healthy }
+
+  websocket:
+    <<: *app
+    command: [node, websocket-service/dist/main.js]
+    environment: *environment
+    depends_on:
+      mongodb: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  graphql:
+    <<: *app
+    working_dir: /app/graphql-service
+    command: [node, dist/main.js]
+    environment: *environment
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+
+  files:
+    <<: *app
+    command: [node, file-service/src/main.js]
+    environment: *environment
+    depends_on:
+      mongodb: { condition: service_healthy }
+      db: { condition: service_healthy }
+
+  # Explicit operator step for a fresh, empty database. Never runs on startup.
+  schema-init:
+    <<: *app
+    restart: 'no'
+    profiles: [tools]
+    command: [node, node_modules/typeorm/cli.js, schema:sync, -d, rest-api/dist/db/data-source.js]
+    environment: *environment
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    <<: *runtime
+    image: postgres:15.15-bookworm
+    environment:
+      POSTGRES_USER: mess
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run prepare.mjs first}
+      POSTGRES_DB: mess-db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U mess -d mess-db']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  mongodb:
+    <<: *runtime
+    image: mongo:8.0.16
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: mess
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?Run prepare.mjs first}
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: [CMD, mongosh, --quiet, --eval, "quit(db.adminCommand('ping').ok ? 0 : 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    <<: *runtime
+    image: redis:7.4.2-alpine
+    command: [redis-server, --appendonly, 'yes']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  elasticsearch:
+    <<: *runtime
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.1
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: 'false'
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: [CMD-SHELL, "curl -fsS 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+
+volumes:
+  postgres_data:
+  mongo_data:
+  redis_data:
+  es_data:
+  caddy_data:
+  caddy_config:

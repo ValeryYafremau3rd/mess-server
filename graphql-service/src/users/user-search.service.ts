@@ -12,16 +12,23 @@ export class UserSearchService {
       index: 'users',
       size: limit,
       query: {
-        wildcard: {
-          'name.keyword': {
-            value: `*${name.toLowerCase()}*`,
-            case_insensitive: true,
-          },
+        bool: {
+          filter: [{ range: { expiresAt: { gt: 'now' } } }],
+          must: [
+            {
+              wildcard: {
+                'name.keyword': {
+                  value: `*${name.toLowerCase()}*`,
+                  case_insensitive: true,
+                },
+              },
+            },
+          ],
         },
       },
       sort: [
         { updatedAt: { order: 'desc' } } as any,
-        { id: { order: 'desc' } } as any,
+        { 'id.keyword': { order: 'desc' } },
       ],
       search_after: cursor ?? undefined,
     };

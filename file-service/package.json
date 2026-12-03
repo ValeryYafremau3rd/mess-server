@@ -1,0 +1,23 @@
+{
+  "name": "file-service",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/main.js",
+    "start:dev": "node --watch src/main.js",
+    "build": "node --check src/main.js && node --check src/app.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "express": "^5.1.0",
+    "image-size": "^2.3.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongodb": "^7.0.0",
+    "pg": "^8.23.1"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

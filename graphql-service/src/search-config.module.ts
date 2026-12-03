@@ -9,6 +9,20 @@ import { ConfigService } from '@nestjs/config';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         node: configService.get<string>('ELASTICSEARCH_NODE'),
+        auth: {
+          username: configService.get<string>(
+            'ELASTICSEARCH_USERNAME',
+            'elastic',
+          ),
+          password: configService.get<string>('ELASTICSEARCH_PASSWORD', ''),
+        },
+        tls: {
+          rejectUnauthorized: !(
+            configService.get('NODE_ENV') === 'development' &&
+            configService.get('ELASTICSEARCH_TLS_REJECT_UNAUTHORIZED') ===
+              'false'
+          ),
+        },
       }),
     }),
   ],

@@ -1,91 +1,79 @@
-import { SubscribeMessage, MessageBody } from '@nestjs/websockets';
-import { redisClient } from '../redis-io.adapter';
-import { KeyService } from 'src/keys/key.service';
+import { SubscribeMessage, MessageBody, WsException } from '@nestjs/websockets';
+import { UsePipes, ValidationPipe } from '@nestjs/common';
+import { KeyService } from '../keys/key.service';
+import { GetUserId } from '../auth/userId.decorator';
+import { RegisterKeysDto, UploadPreKeysDto } from '../keys/key.dto';
 import { Server, Socket } from 'socket.io';
+
+const keyValidation = new ValidationPipe({
+  transform: true,
+  whitelist: true,
+  forbidNonWhitelisted: true,
+  exceptionFactory: () => new WsException('Invalid key bundle'),
+});
 
 export abstract class SignalGateway {
   abstract server: Server;
   abstract readonly keyService: KeyService;
 
+  @UsePipes(keyValidation)
   @SubscribeMessage('UPLOAD_PREKEYS')
   async handleUploadMorePreKeys(
-    @MessageBody() data: { userId: string; oneTimePreKeys: any[] },
+    @MessageBody() data: UploadPreKeysDto,
+    @GetUserId() userId: string,
   ) {
-    try {
-      const { userId, oneTimePreKeys } = data;
-
-      if (!userId || !oneTimePreKeys || oneTimePreKeys.length === 0) {
-        return { success: false, error: 'No keys provided' };
-      }
-
-      await this.keyService.appendPreKeys(userId, oneTimePreKeys);
-      return {
-        success: true,
-        countAdded: oneTimePreKeys.length,
-      };
-    } catch (error) {
-      console.error('[Signal] Failed to append PreKeys:', error);
-      return { success: false, error: 'Database update failed' };
+    if (data.userId !== undefined && String(data.userId) !== userId) {
+      throw new WsException('Cannot upload keys for another user');
     }
+    await this.keyService.appendPreKeys(userId, data.oneTimePreKeys);
+    return { success: true, countAdded: data.oneTimePreKeys.length };
   }
 
+  @UsePipes(keyValidation)
   @SubscribeMessage('register_keys')
   async handleRegisterKeys(
-    @MessageBody() data: { userId: string; bundle: any },
+    @MessageBody() data: RegisterKeysDto,
+    @GetUserId() userId: string,
   ) {
-    try {
-      const { userId, bundle } = data;
-
-      if (!userId || !bundle) {
-        return { success: false, error: 'Incomplete data' };
-      }
-
-      await this.keyService.registerKeys(userId, bundle);
-
-      console.log(`Successfully registered keys for user: ${userId}`);
-      return { success: true };
-    } catch (error) {
-      console.error('Registration failed:', error);
-      return { success: false, error: 'Internal server error' };
+    if (data.userId !== undefined && String(data.userId) !== userId) {
+      throw new WsException('Cannot register keys for another user');
     }
+    await this.keyService.registerKeys(userId, data.bundle);
+    return { success: true };
   }
 
   @SubscribeMessage('get_bundle')
   async handleGetBundle(@MessageBody() targetUserId: string) {
-    const bundle = await this.keyService.getBundleAndPopKey(targetUserId);
-
-    if (!bundle) return { error: 'User not found' };
-
-    const remainingCount = await this.keyService.getKeyCount(targetUserId);
-
-    if (remainingCount < 10) {
-      const lastKey = bundle.oneTimePreKeys[bundle.oneTimePreKeys.length - 1];
-
-      const isOnline = await redisClient.exists(`online:${targetUserId}`);
-
-      if (isOnline) {
-        this.server
-          .to(`user:${targetUserId}`)
-          .emit('low_prekeys', { lastId: lastKey?.id || 0 });
-      }
+    if (
+      typeof targetUserId !== 'string' ||
+      !targetUserId ||
+      targetUserId.length > 100
+    ) {
+      throw new WsException('Invalid recipient');
     }
-
+    const bundle = await this.keyService.getBundleAndPopKey(targetUserId);
+    if (!bundle)
+      return { error: 'Recipient has not registered encryption keys' };
+    if ((await this.keyService.getKeyCount(targetUserId)) < 10) {
+      this.server.to(`user:${targetUserId}`).emit('REQUEST_PREKEYS', {
+        lastKeyId: await this.keyService.getLastKeyId(targetUserId),
+      });
+    }
     return {
       registrationId: bundle.registrationId,
       identityKey: bundle.identityKey,
       signedPreKey: bundle.signedPreKey,
-      oneTimePreKey: bundle.oneTimePreKeys[0] || null,
+      oneTimePreKey: bundle.oneTimePreKeys?.[0] || null,
     };
   }
 
-  protected async checkPreKeys(client: Socket, userId) {
-    const keyCount = await this.keyService.getKeyCount(userId);
-
-    if (keyCount === 0) {
+  protected async checkPreKeys(client: Socket, userId: string) {
+    if (!(await this.keyService.hasBundle(userId))) {
       client.emit('REQUEST_REGISTRATION');
-    } else if (keyCount < 10) {
-      const lastKeyId = await this.keyService.getLastKeyId(userId);
-      client.emit('REQUEST_PREKEYS', { lastKeyId });
+    } else if ((await this.keyService.getKeyCount(userId)) < 10) {
+      client.emit('REQUEST_PREKEYS', {
+        lastKeyId: await this.keyService.getLastKeyId(userId),
+      });
     }
   }
 }

@@ -10,7 +10,9 @@ export class MessageSearchService {
     limit: number,
     cursor?: string[],
   ) {
-    const result = await this.elasticsearchService.search({
+    const result = await this.elasticsearchService.search<{
+      createdAt: string;
+    }>({
       index: 'messages',
       body: {
         size: limit + 1,
@@ -36,8 +38,8 @@ export class MessageSearchService {
     return {
       items: itemsToReturn.map((hit) => ({
         id: hit._id,
-        ...(hit._source as any),
-        createdAt: new Date((hit._source as any).createdAt),
+        ...hit._source,
+        createdAt: new Date(hit._source?.createdAt || 0),
       })),
       pageInfo: {
         hasNextPage,

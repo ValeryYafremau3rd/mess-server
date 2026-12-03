@@ -24,6 +24,8 @@ class SignedPreKey {
 
 @Schema({ timestamps: true })
 export class KeyBundle extends Document {
+  @Prop({ default: 0 })
+  lastPreKeyId: number;
   @Prop({ required: true, unique: true, index: true })
   userId: string;
 

@@ -17,6 +17,14 @@ export const PayloadSchema = SchemaFactory.createForClass(Payload);
 
 @Schema({ timestamps: true })
 export class Message extends Document {
+  @Prop()
+  id?: string;
+
+  @Prop()
+  attachmentId?: string;
+
+  @Prop({ type: Date, default: Date.now })
+  createdAt: Date;
   @Prop({ required: true, index: true })
   to: string;
 
@@ -31,3 +39,17 @@ export class Message extends Document {
 }
 
 export const MessageSchema = SchemaFactory.createForClass(Message);
+export const MESSAGE_TTL_SECONDS = 60 * 60;
+// The service updates an existing TTL index before creating schema indexes.
+MessageSchema.set('autoIndex', false);
+MessageSchema.index(
+  { createdAt: 1 },
+  { expireAfterSeconds: MESSAGE_TTL_SECONDS },
+);
+MessageSchema.index(
+  { from: 1, id: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { id: { $type: 'string' } },
+  },
+);
