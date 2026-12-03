@@ -11,7 +11,7 @@ See [CHANNELS.md](CHANNELS.md) for public broadcasts, search and subscriptions.
 See [GROUPS.md](GROUPS.md) for private groups, member invitations and encryption.
 
 Account photos are stored in PostgreSQL's user record as JPEG data URLs. Upload
-with authenticated `POST /users/avatar` (multipart field `image`, maximum 5 MB),
+with authenticated `POST /users/avatar` (multipart field `image`, maximum 1 MB),
 fetch with `GET /users/:userId/avatar`, and remove with `DELETE /users/avatar`.
 The server accepts JPEG/PNG/WebP content, strips metadata and creates a 256×256
 thumbnail. The existing local TypeORM synchronization adds the nullable column.

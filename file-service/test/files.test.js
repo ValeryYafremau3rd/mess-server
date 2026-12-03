@@ -3,9 +3,11 @@ const assert = require('node:assert/strict');
 const { randomUUID, randomBytes } = require('node:crypto');
 const jwt = require('jsonwebtoken');
 const { ObjectId } = require('mongodb');
-const { createApp, MAX_CIPHERTEXT_BYTES } = require('../src/app');
+const { createApp, MAX_IMAGE_BYTES, MAX_CIPHERTEXT_BYTES } = require('../src/app');
 
 test('encrypted file access, size limits, one-per-message and hard expiry', async () => {
+  assert.equal(MAX_IMAGE_BYTES, 1024 * 1024);
+  assert.equal(MAX_CIPHERTEXT_BYTES, 1024 * 1024 + 16);
   const rows = [];
   const files = {
     async insertOne(record) {

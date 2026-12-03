@@ -1,0 +1,42 @@
+name: mess-single
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - '3000:3000'
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      DATABASE_URL: postgresql://mess_single:${DB_PASSWORD:?Set DB_PASSWORD}@db:5432/mess_single
+      DB_SCHEMA: mess_single
+      DB_SSL: 'false'
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      ISSUER_ID: ${ISSUER_ID:-mess-single}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081}
+    depends_on:
+      db:
+        condition: service_healthy
+    logging:
+      driver: local
+      options: { max-size: 10m, max-file: '3' }
+  db:
+    image: postgres:15.15-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mess_single
+      POSTGRES_DB: mess_single
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, mess_single, -d, mess_single]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging:
+      driver: local
+      options: { max-size: 10m, max-file: '3' }
+volumes:
+  postgres_data:

@@ -2,7 +2,7 @@
 
 Port 3004 locally; Kong proxies /files. Root server npm install/start/dev/build
 includes this workspace. There is one image per message, with an optional caption.
-JPEG, PNG and WebP are supported, up to 5 MiB and 4096 by 4096 pixels.
+JPEG, PNG and WebP are supported, up to 1 MiB and 4096 by 4096 pixels.
 
 ## Encryption and access
 
@@ -41,7 +41,7 @@ validated bytes as an in-memory data URI and clears the display on expiry.
 Every /files endpoint requires Authorization: Bearer <account token>.
 POST /files accepts application/octet-stream and messageId/mediaType plus exactly
 one of recipientId, groupId or channelId as query parameters. Private/group
-uploads contain ciphertext (maximum 5 MiB plus the 16-byte AES-GCM tag); channel
+uploads contain ciphertext (maximum 1 MiB plus the 16-byte AES-GCM tag); channel
 uploads contain the public image bytes. Responses contain ID, message ID, type,
 byte count and expiry, without a key.
 

@@ -4,7 +4,7 @@ const jwt = require('jsonwebtoken');
 const { Binary, ObjectId } = require('mongodb');
 const { imageSize } = require('image-size');
 
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 1024 * 1024;
 const MAX_CIPHERTEXT_BYTES = MAX_IMAGE_BYTES + 16;
 const FILE_TTL_MS = 60 * 60 * 1000;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -282,7 +282,7 @@ function createApp({ files, secret, issuer, lookupAccount }) {
     res.status(status).json({
       error:
         status === 413
-          ? 'Image must be at most 5 MB'
+          ? 'Image must be at most 1 MB'
           : status >= 500
             ? 'File service temporarily unavailable'
             : error.message,

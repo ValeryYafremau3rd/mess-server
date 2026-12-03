@@ -32,7 +32,7 @@ REST endpoints require an active account:
 - `DELETE /groups/:id/members/:userId`: owner removes a member.
 
 Create/edit also accept multipart fields `name`, `description`, optional `image`
-and `removeLogo`. Logos reuse account-photo validation: JPEG/PNG/WebP up to 5 MiB,
+and `removeLogo`. Logos reuse account-photo validation: JPEG/PNG/WebP up to 1 MiB,
 normalized to a metadata-free 256 by 256 JPEG and stored in PostgreSQL. The shared
 create/edit modal manages profiles; the owner edit modal lists all members with
 remove actions. The add-person modal reuses contacts when its search is empty and
@@ -75,7 +75,7 @@ message ID, sender and `group:<id>` context. The file service verifies the signe
 grant locally and saves the recipient snapshot, so later members cannot download
 earlier images. WebSocket checks attachment ownership, group, version and message
 ID in MongoDB. Image-only messages and captions are supported; JPEG/PNG/WebP are
-limited to 5 MiB and 4096 by 4096 pixels. Image/message expiry is capped by the
+limited to 1 MiB and 4096 by 4096 pixels. Image/message expiry is capped by the
 earliest applicable deadline, and each file is stored only once.
 
 ## Limits

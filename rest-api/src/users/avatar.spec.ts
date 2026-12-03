@@ -21,10 +21,10 @@ describe('account photos', () => {
   });
 
   it('rejects missing, oversized and non-image data', async () => {
-    await expect(normalizeAvatar()).rejects.toThrow('smaller than 5 MB');
+    await expect(normalizeAvatar()).rejects.toThrow('smaller than 1 MB');
     await expect(
       normalizeAvatar(Buffer.alloc(MAX_AVATAR_BYTES + 1)),
-    ).rejects.toThrow('smaller than 5 MB');
+    ).rejects.toThrow('smaller than 1 MB');
     await expect(normalizeAvatar(Buffer.from('not an image'))).rejects.toThrow(
       'valid JPEG',
     );

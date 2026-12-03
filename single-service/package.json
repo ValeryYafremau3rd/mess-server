@@ -1,0 +1,29 @@
+{
+  "name": "mess-single-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "One lightweight messaging backend with PostgreSQL",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "start": "node src/main.js",
+    "dev": "node --watch src/main.js",
+    "db:migrate": "node src/migrate.js",
+    "check": "node scripts/check.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "dotenv": "16.6.1",
+    "express": "5.2.1",
+    "graphql": "16.15.0",
+    "jsonwebtoken": "9.0.3",
+    "multer": "2.5.0",
+    "pg": "8.23.1",
+    "sharp": "0.35.6",
+    "socket.io": "4.8.4"
+  },
+  "devDependencies": {
+    "socket.io-client": "4.8.4"
+  }
+}

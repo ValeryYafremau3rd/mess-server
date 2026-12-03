@@ -1,11 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
 import sharp from 'sharp';
 
-export const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+export const MAX_AVATAR_BYTES = 1024 * 1024;
 
 export async function normalizeAvatar(buffer?: Buffer): Promise<string> {
   if (!buffer?.length || buffer.length > MAX_AVATAR_BYTES) {
-    throw new BadRequestException('Choose an image smaller than 5 MB');
+    throw new BadRequestException('Choose an image smaller than 1 MB');
   }
   try {
     const image = sharp(buffer, { limitInputPixels: 20000000 });

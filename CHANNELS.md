@@ -35,7 +35,7 @@ Messages are plaintext public broadcasts, limited to 4000 characters, retained
 for one hour and capped by the owner's account expiry. MongoDB TTL deletes them;
 history and client cache immediately filter expired records.
 
-Owners can attach one public JPEG/PNG/WebP image (up to 5 MiB and 4096 by 4096
+Owners can attach one public JPEG/PNG/WebP image (up to 1 MiB and 4096 by 4096
 pixels), with or without a caption. The file service verifies the signed owner
 grant, checks image bytes and stores them in MongoDB. WebSocket verifies the
 attachment belongs to this owner, channel and message before publishing its

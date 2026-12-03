@@ -1,0 +1,29 @@
+# Use single-service/render.yaml as the Blueprint path in the mess-server repo.
+services:
+  - type: web
+    name: mess-single-service
+    runtime: node
+    plan: free
+    rootDir: single-service
+    buildCommand: npm ci --omit=dev
+    startCommand: npm run db:migrate && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SSL
+        value: 'true'
+      - key: DB_SCHEMA
+        value: mess_single
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ISSUER_ID
+        value: mess-single
+      - key: CORS_ORIGINS
+        sync: false
+      - key: TRUST_PROXY
+        value: 'true'
